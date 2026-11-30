@@ -112,6 +112,11 @@ class Bot:
             price * 10 ** self.quote_scale
         )
 
+    def rung_sell_qty(self, qty, close):
+        """One ladder rung's worth of base units, never more than held."""
+        rung_qty = self.qty_for_value(self.rung, close)
+        return rung_qty if rung_qty < qty else qty
+
     def on_batch(self, state, batch):
         bars = [b for b in batch["bars"] if b["symbol"] == SYMBOL]
         if not bars or state.warming_up:
@@ -197,10 +202,7 @@ class Bot:
                 self.last_churn = k
                 self.pend = "rebuy"
                 self.sent += 1
-                sell_qty = qty
-                rung_qty = self.qty_for_value(rung, close)
-                if rung_qty < sell_qty:
-                    sell_qty = rung_qty
+                sell_qty = self.rung_sell_qty(qty, close)
                 if state.value(SYMBOL, sell_qty) >= min_notional:
                     orders.append(
                         {
@@ -215,10 +217,7 @@ class Bot:
                     self.sent -= 1
         else:
             if qty > 0:
-                sell_qty = qty
-                rung_qty = self.qty_for_value(rung, close)
-                if rung_qty < sell_qty:
-                    sell_qty = rung_qty
+                sell_qty = self.rung_sell_qty(qty, close)
                 if sell_qty == qty or state.value(SYMBOL, sell_qty) >= min_notional:
                     self.sent += 1
                     orders.append(
